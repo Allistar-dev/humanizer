@@ -67,6 +67,7 @@ humanize stats                                   # what is in the bank
 humanize check story.txt rewrite.txt --profile plain   # run the backend's checks on a rewrite made elsewhere
 humanize rewrite story.txt --dry-run --prompt-dir work/prompt   # write system.md and message.md instead of printing
 humanize install-skill                           # install /myhumanizer for Claude Code (see below)
+humanize book book.txt out.txt                   # a whole book, in parts (see Long texts and whole books)
 ```
 
 ## Using it from Claude Code with /myhumanizer
@@ -105,6 +106,24 @@ By default Claude is the rewriter, so no API key and no extra API cost are neede
 **From any folder.** Run `humanize install-skill` inside the activated environment. It writes `~/.claude/skills/myhumanizer/SKILL.md` (on Windows, `%USERPROFILE%\.claude\skills`) with the absolute path of this repository and of the `humanize` command, so `/myhumanizer` works in every project. Claude Code may ask you to approve commands the first time, because the repository is outside the folder you started in. Run it again if you move the repository or recreate the virtual environment.
 
 **Git.** Ask Claude "commit these changes" and it can run `git status`, `git add` and `git commit`. Pushing needs your own GitHub sign-in on your computer (an SSH key, or `gh auth login`), and Claude will ask before it pushes. After editing `claude_skill/myhumanizer.template.md`, run `humanize install-skill --project` to refresh the committed skill. CI fails if it is out of date.
+
+## Long texts and whole books
+
+`humanize rewrite` sends one text in one call, with a 60,000 character input limit, so a book needs its own command. `humanize book` cuts the text into parts of about 2,200 words, rewrites each part, and joins them.
+
+```bash
+humanize book book.txt --dry-run                      # parts, words, rough token count, no cost
+humanize book book.txt book.humanized.txt --first 2   # cheap trial on the first two parts
+humanize book book.txt book.humanized.txt             # the whole book
+```
+
+- **Cuts.** Chapter headings (`Chapter 3`, `Part Two`, `Prologue`, `# Title`) always start a new part and are kept out of the rewrite, so they come back unchanged. Scene breaks (`* * *`, `---`) start a new part when the current one is at least 60 percent full. A paragraph is never cut, unless it alone is longer than about 3,200 words.
+- **Continuity.** Each part is rewritten with the last 110 words of the previous rewrite as context, with the instruction to keep voice, tense, point of view and names consistent. The mode is detected once from the start of the book and used for every part.
+- **Resume.** Each finished part is saved under `work/<name>-book/out/`. If the run stops (network, rate limit, closed window), run the same command again and it continues. Changing the text or the options needs `--fresh`, or another `--work-dir`.
+- **Checks.** Every part goes through the same checks as a single rewrite, with up to `--attempts` tries. Parts that still fail a check are listed at the end and in `work/<name>-book/report.json`. Read those yourself.
+- **Cost.** It needs `ANTHROPIC_API_KEY`. A 40,000 word book is about 17 parts, which is roughly 200,000 input tokens and 60,000 to 80,000 output tokens. `--dry-run` prints the estimate for your own file. Check the current price of your model before a full run.
+
+Without an API key, Claude Code can do the same job piece by piece: `/myhumanizer book book.txt book.humanized.txt`. It uses `humanize split` and `humanize join`, rewrites every part itself, checks each one, and stops and resumes cleanly because finished parts stay on disk. That route uses a lot of your Claude usage on a whole book.
 
 ## The instruction set
 
@@ -214,6 +233,7 @@ src/humanizer/
   fetch.py       downloaders and text cleaner
   style.py       input vs exemplar comparison
   prompts.py     instruction assembly and message building
+  book.py        splitting, joining and resuming long texts
   llm.py         Claude client
   pipeline.py    the humanize loop and checks
   skill.py       renders the /myhumanizer skill

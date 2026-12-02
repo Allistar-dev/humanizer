@@ -87,7 +87,7 @@ def test_skill_has_no_dashes_and_the_right_switches(settings):
     text = render_skill(settings, personal=False)
     assert "\u2014" not in text and "\u2013" not in text
     assert "disable-model-invocation: true" in text
-    for command in ("stats", "setup", "rewrite", "check"):
+    for command in ("stats", "setup", "rewrite", "check", "split", "join", "book"):
         assert f"humanize {command}" in text
 
 

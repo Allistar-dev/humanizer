@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from .bank import Bank, ingest_directory
+from .book import JobDir, estimate_tokens, fingerprint_job, join_chunks, split_book, tail_words
 from .config import load_settings
 from .fetch import clean_text, fetch_gutenberg, fetch_starter
 from .llm import ClaudeClient
@@ -17,9 +18,15 @@ from .skill import install_skill, render_skill
 
 
 def _read_text(arg: str) -> str:
+    """Read a text file. Handles a UTF-8 byte order mark, and falls back to Windows-1252 for files saved by Word."""
     if arg == "-":
         return sys.stdin.read()
-    return Path(arg).read_text(encoding="utf-8")
+    raw = Path(arg).read_bytes()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        print(f"note: {arg} is not UTF-8, reading it as Windows-1252", file=sys.stderr)
+        return raw.decode("cp1252", errors="replace")
 
 
 def _engine(with_llm: bool = True) -> Engine:
@@ -202,6 +209,139 @@ def cmd_install_skill(args: argparse.Namespace) -> int:
     return 0
 
 
+def _book_mode(eng: Engine, chunks: list, requested: str) -> str:
+    if requested != "auto":
+        return requested
+    sample = "\n\n".join(c.text for c in chunks[:3])[:20000]
+    return eng.detect_mode(sample)
+
+
+def cmd_split(args: argparse.Namespace) -> int:
+    """Cut a long text into pieces on disk. Used when Claude Code does the rewriting piece by piece."""
+    eng = _engine(with_llm=False)
+    chunks = split_book(_read_text(args.file), target=args.chunk_words, hard_max=int(args.chunk_words * 1.45))
+    if not chunks:
+        raise ValueError("the file is empty")
+    mode = _book_mode(eng, chunks, args.mode)
+    job = JobDir(Path(args.dir))
+    job.write_chunks(chunks, {"source": str(args.file), "mode": mode, "chunk_words": args.chunk_words})
+    print(f"{len(chunks)} parts, {sum(c.words for c in chunks):,} words, mode {mode}. Wrote {job.chunks_dir}")
+    return 0
+
+
+def cmd_join(args: argparse.Namespace) -> int:
+    job = JobDir(Path(args.dir))
+    chunks = job.load_chunks()
+    texts, missing = [], []
+    for c in chunks:
+        if not c.text.strip():
+            texts.append("")
+            continue
+        path = job.done_path(c.index)
+        if path.is_file():
+            texts.append(path.read_text(encoding="utf-8"))
+        else:
+            texts.append("")
+            missing.append(c.index)
+    if missing and not args.partial:
+        raise ValueError(f"parts not rewritten yet: {', '.join(str(i) for i in missing)}. Use --partial to join what exists.")
+    Path(args.out).write_text(join_chunks(chunks, texts), encoding="utf-8")
+    print(f"Wrote {args.out} from {len(chunks) - len(missing)} of {len(chunks)} parts.")
+    return 0
+
+
+def cmd_book(args: argparse.Namespace) -> int:
+    """Humanize a long text: split, rewrite each piece with the previous piece as context, join."""
+    eng = _engine(with_llm=not args.dry_run)
+    src = Path(args.input)
+    chunks = split_book(_read_text(str(src)), target=args.chunk_words, hard_max=int(args.chunk_words * 1.45))
+    if not chunks:
+        raise ValueError("the file is empty")
+    mode = _book_mode(eng, chunks, args.mode)
+    system_chars = len(load_instructions(eng.settings, mode, args.profile))
+    est = estimate_tokens(chunks, system_chars)
+    print(
+        f"{est['chunks']} parts, {est['words']:,} words, mode {mode}, profile {args.profile}, strength {args.strength}. "
+        f"Rough size: {est['input_tokens']:,} input tokens and {est['output_tokens']:,} output tokens "
+        f"(more if parts are retried)."
+    )
+    if args.dry_run:
+        return 0
+    if eng.llm is None:
+        print(
+            "ANTHROPIC_API_KEY is not set, so the book cannot be rewritten from here. Put the key in .env, or run "
+            "/myhumanizer inside Claude Code, which can do a book without a key.",
+            file=sys.stderr,
+        )
+        return 2
+
+    job = JobDir(Path(args.work_dir) if args.work_dir else eng.settings.root / "work" / f"{src.stem}-book")
+    fp = fingerprint_job(chunks, args.profile, args.strength, mode, eng.settings.model)
+    existing = job.root / "manifest.json"
+    if existing.is_file() and job.read_manifest().get("fingerprint") != fp and not args.fresh:
+        raise ValueError(
+            f"{job.root} holds a different job (other text or other options). Use --fresh to start over, "
+            "or --work-dir to use another folder."
+        )
+    job.write_chunks(chunks, {"fingerprint": fp, "source": str(src), "mode": mode})
+    if args.fresh:
+        for old in job.out_dir.glob("*.txt"):
+            old.unlink()
+
+    todo = chunks[: args.first] if args.first else chunks
+    texts: list[str] = []
+    flagged: list[dict] = []
+    prev = ""
+    for c in todo:
+        tag = f"[{c.index}/{len(chunks)}] {c.label()} ({c.words} words)"
+        if not c.text.strip():
+            texts.append("")
+            continue
+        done = job.done_path(c.index)
+        if done.is_file():
+            out = done.read_text(encoding="utf-8")
+            texts.append(out)
+            prev = tail_words(out)
+            print(f"{tag} already done", flush=True)
+            continue
+        opts = Options(
+            mode=mode, profile=args.profile, strength=args.strength, k=args.k, attempts=args.attempts,
+            rename_stock_names=args.rename_stock_names, context=prev,
+        )
+        try:
+            res = eng.humanize(c.text, opts)
+        except Exception as exc:  # network, key, rate limit: keep what is done and let the user rerun
+            print(f"\nStopped at part {c.index}: {exc}\nEverything before it is saved. Run the same command again to resume.", file=sys.stderr)
+            return 1
+        out = res["output"]
+        done.write_text(out, encoding="utf-8")
+        texts.append(out)
+        prev = tail_words(out)
+        fails = [k["name"] for k in res["checks"] if not k["ok"] and k["severity"] == "fail"]
+        if fails:
+            flagged.append({"index": c.index, "label": c.label(), "failed": fails})
+        note = f", REVIEW: {', '.join(fails)}" if fails else ""
+        print(f"{tag} tell {res['before']['score']} -> {res['after']['score']}{note}", flush=True)
+
+    result = join_chunks(todo, texts)
+    Path(args.out).write_text(result, encoding="utf-8")
+    original = "\n\n".join(c.text for c in todo)
+    summary = {
+        "parts": len(todo),
+        "tell_before": eng.scanner.scan(original)["score"],
+        "tell_after": eng.scanner.scan(result)["score"],
+        "flagged": flagged,
+    }
+    (job.root / "report.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    suffix = f" (first {len(todo)} of {len(chunks)} parts only)" if args.first and args.first < len(chunks) else ""
+    print(f"\nWrote {args.out}{suffix}. Tell score {summary['tell_before']} -> {summary['tell_after']}.")
+    if flagged:
+        print("Read these parts yourself, a check still failed after the retries:")
+        for f in flagged:
+            print(f"  part {f['index']} ({f['label']}): {', '.join(f['failed'])}")
+    return 0
+
+
 def cmd_instructions(args: argparse.Namespace) -> int:
     s = load_settings()
     if args.write_project:
@@ -301,6 +441,35 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dest", help="Skills folder to write into (default ~/.claude/skills)")
     s.add_argument("--print", action="store_true", help="Print the skill instead of writing it")
     s.set_defaults(fn=cmd_install_skill)
+
+    s = sub.add_parser("split", help="Cut a long text into parts on disk (for rewriting piece by piece)")
+    s.add_argument("file")
+    s.add_argument("--dir", required=True, help="Folder for the parts and manifest")
+    s.add_argument("--mode", default="auto", choices=["auto", *MODES])
+    s.add_argument("--chunk-words", type=int, default=2200)
+    s.set_defaults(fn=cmd_split)
+
+    s = sub.add_parser("join", help="Join rewritten parts from a split folder into one file")
+    s.add_argument("dir")
+    s.add_argument("out")
+    s.add_argument("--partial", action="store_true", help="Join what exists even if some parts are missing")
+    s.set_defaults(fn=cmd_join)
+
+    s = sub.add_parser("book", help="Humanize a long text (chapters, whole books) with the API, resumable")
+    s.add_argument("input")
+    s.add_argument("out")
+    s.add_argument("--mode", default="auto", choices=["auto", *MODES])
+    s.add_argument("--profile", default="plain", choices=PROFILES)
+    s.add_argument("--strength", default="medium", choices=STRENGTHS)
+    s.add_argument("--chunk-words", type=int, default=2200, help="Target size of each part")
+    s.add_argument("-k", type=int, default=4, help="Exemplar passages per part")
+    s.add_argument("--attempts", type=int, default=2)
+    s.add_argument("--rename-stock-names", action="store_true")
+    s.add_argument("--first", type=int, help="Only rewrite the first N parts, as a cheap trial")
+    s.add_argument("--dry-run", action="store_true", help="Only show the parts and a rough size")
+    s.add_argument("--fresh", action="store_true", help="Ignore saved parts and start over")
+    s.add_argument("--work-dir", help="Where parts are saved (default work/<name>-book)")
+    s.set_defaults(fn=cmd_book)
 
     s = sub.add_parser("instructions", help="Print the assembled instructions")
     s.add_argument("--mode", default="storytelling", choices=MODES)

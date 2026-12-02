@@ -55,6 +55,7 @@ class Options:
     dry_run: bool = False
     rename_stock_names: bool = False
     include_prompt: bool = False
+    context: str = ""
 
     def validate(self) -> None:
         if self.mode != "auto" and self.mode not in MODES:
@@ -233,7 +234,7 @@ class Engine:
         system = load_instructions(self.settings, mode, opts.profile)
         user = build_user_message(
             text, mode, opts.profile, opts.strength, before, comparison, hits,
-            rename_stock_names=opts.rename_stock_names, stock_names=stock,
+            rename_stock_names=opts.rename_stock_names, stock_names=stock, context=opts.context,
         )
 
         result: dict = {

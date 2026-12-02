@@ -106,6 +106,7 @@ def build_user_message(
     hits: list[Hit],
     rename_stock_names: bool = False,
     stock_names: list[str] | None = None,
+    context: str = "",
 ) -> str:
     notes = [
         f"mode: {mode}",
@@ -119,11 +120,20 @@ def build_user_message(
         "<task>\n"
         + "\n".join(notes)
         + "\nRewrite the text in <input_text> following your instructions. "
-        "Use the exemplars for rhythm and habits only. Return only the rewritten text.\n</task>"
+        "Use the exemplars for rhythm and habits only. Return only the rewritten text.\n"
+        + (
+            "This text continues straight on from <previous_passage>, which is already rewritten. "
+            "Do not repeat or rewrite it. Keep the voice, tense, point of view and every name consistent with it.\n"
+            if context
+            else ""
+        )
+        + "</task>"
     )
+    previous = [f"<previous_passage>\n{context.strip()}\n</previous_passage>"] if context else []
     return "\n\n".join(
         [
             format_exemplars(hits),
+            *previous,
             f"<input_text>\n{text.strip()}\n</input_text>",
             task,
             f"<tell_report>\n{format_tell_report(report)}\n</tell_report>",
