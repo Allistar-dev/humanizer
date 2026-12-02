@@ -43,5 +43,5 @@ Use these rules for narrative fiction: short stories, chapters, serial episodes,
 
 ## Names, places, things
 
-- Keep all names. If a name looks like a common AI default (Elara, Kael, Lyra, Thorne, Seraphina), keep it unless rename_stock_names is on, in which case choose names that fit the naming sound of the setting.
+- Keep all names, in every place the input uses them. Never drop a place, group, school, order or title name to make a sentence lighter, and never replace one with a description. If a name looks like a common AI default (Elara, Kael, Lyra, Thorne, Seraphina), keep it unless rename_stock_names is on, in which case choose names that fit the naming sound of the setting.
 - Keep invented terms exactly as spelled. Do not translate them or explain them if the input does not.

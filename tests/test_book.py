@@ -56,7 +56,7 @@ def test_one_huge_paragraph_is_cut_at_sentence_ends():
 def test_scene_break_cuts_only_when_the_chunk_is_full():
     short = split_book("Chapter 1\n\n" + AI_FANTASY + "\n\n* * *\n\n" + AI_FANTASY, target=2000)
     assert len(short) == 1 and "* * *" in short[0].text
-    long = split_book("Chapter 1\n\n" + AI_FANTASY + "\n\n* * *\n\n" + AI_FANTASY, target=200)
+    long = split_book("Chapter 1\n\n" + AI_FANTASY + "\n\n* * *\n\n" + AI_FANTASY, target=200, hard_max=250)
     assert len(long) == 2 and long[1].heading == "* * *"
 
 
@@ -176,3 +176,63 @@ def test_reads_bom_and_windows_1252_files(book_run, capsys):
     ansi.write_bytes("\u201cYes,\u201d she said.".encode("cp1252"))
     assert cli._read_text(str(ansi)) == "\u201cYes,\u201d she said."
     assert "Windows-1252" in capsys.readouterr().err
+
+
+def make_line_book(chapters: int = 6) -> str:
+    """What Word's plain text export looks like: one paragraph per line, no blank lines."""
+    lines = ["The Long Road"]
+    for ch in range(1, chapters + 1):
+        lines.append(f"Chapter {ch}")
+        lines.extend(AI_FANTASY.split("\n\n"))
+    return "\n".join(lines)
+
+
+def test_line_per_paragraph_files_are_detected():
+    from humanizer.book import detect_line_paragraphs
+
+    assert detect_line_paragraphs(make_line_book())
+    assert not detect_line_paragraphs(make_book(8, 2))
+    wrapped = "\n\n".join(
+        "\n".join(" ".join(["the old road runs on"] * 3) for _ in range(6)) for _ in range(12)
+    )
+    assert not detect_line_paragraphs(wrapped)
+
+
+def test_line_per_paragraph_file_keeps_headings_and_layout():
+    book = make_line_book()
+    assert len(split_book(book)) == 1
+    chunks = split_book(book, line_paragraphs=True)
+    assert [c.heading for c in chunks] == [""] + [f"Chapter {i}" for i in range(1, 7)]
+    assert chunks[0].text == "The Long Road"
+    assert all(c.words < 400 for c in chunks)
+    assert join_chunks(chunks, [c.text for c in chunks], compact=True).strip().split("\n") == book.split("\n")
+
+
+def test_book_command_on_a_line_per_paragraph_file(book_run, capsys):
+    src = book_run.tmp / "lines.txt"
+    src.write_text(make_line_book(), encoding="utf-8")
+    out = book_run.tmp / "lines.humanized.txt"
+    code = cli.main(["book", str(src), str(out), "--work-dir", str(book_run.tmp / "linejob")])
+    assert code == 0
+    assert "Each line of the file is a paragraph" in capsys.readouterr().out
+    result = out.read_text(encoding="utf-8")
+    assert "\n\n" not in result
+    assert result.splitlines()[:2] == ["The Long Road", "Chapter 1"]
+    assert result.count("Chapter") == 6 and len(book_run.holder["llm"].calls) == 6
+
+
+def test_paragraph_choice_can_be_forced(book_run, capsys):
+    src = book_run.tmp / "plain.txt"
+    src.write_text(make_book(2, 1), encoding="utf-8")
+    assert cli.main(["split", str(src), "--dir", str(book_run.tmp / "p"), "--paragraphs", "lines"]) == 0
+    assert "Each line of the file is a paragraph" in capsys.readouterr().out
+
+
+def test_a_chapter_that_fits_stays_whole_and_a_long_one_is_cut_evenly():
+    chapter = "\n\n".join(AI_FANTASY for _ in range(18))  # about 2,800 words
+    whole = split_book("Chapter 1\n\n" + chapter, target=2200, hard_max=3190)
+    assert len(whole) == 1 and whole[0].heading == "Chapter 1"
+    long_chapter = "\n\n".join(AI_FANTASY for _ in range(40))  # about 6,300 words
+    parts = split_book("Chapter 1\n\n" + long_chapter, target=2200, hard_max=3190)
+    assert len(parts) == 3 and parts[0].heading == "Chapter 1" and parts[1].heading == ""
+    assert max(c.words for c in parts) - min(c.words for c in parts) < 450

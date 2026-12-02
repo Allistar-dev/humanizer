@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import style
 from .bank import Bank, Hit
 from .config import Settings
 from .llm import LLM
+from .names import check_names, describe_lost, names_for_prompt, protected_names
 from .prompts import (
     MODES,
     PROFILES,
@@ -21,11 +22,9 @@ from .tells import TellScanner, has_dash
 from .textstats import (
     EM_DASH,
     EN_DASH,
-    STOPWORDS,
     fingerprint,
     keywords,
     longest_shared_run,
-    split_sentences,
     words,
 )
 
@@ -56,6 +55,7 @@ class Options:
     rename_stock_names: bool = False
     include_prompt: bool = False
     context: str = ""
+    known_names: list[str] = field(default_factory=list)
 
     def validate(self) -> None:
         if self.mode != "auto" and self.mode not in MODES:
@@ -84,17 +84,6 @@ def _clean_output(text: str) -> str:
     if lines and _PREAMBLE.match(lines[0]) and lines[0].rstrip().endswith(":"):
         t = "\n".join(lines[1:]).lstrip()
     return t.strip()
-
-
-def _proper_nouns(text: str) -> set[str]:
-    names: set[str] = set()
-    for s in split_sentences(text):
-        toks = re.findall(r"[A-Za-z][A-Za-z'\u2019-]*", s)
-        for t in toks[1:]:
-            t = t.strip("'-\u2019")
-            if len(t) >= 3 and t[0].isupper() and t.lower() not in STOPWORDS:
-                names.add(t)
-    return names
 
 
 class Engine:
@@ -166,17 +155,13 @@ class Engine:
         ratio = wo / wi if wi else 1.0
         add("length", lo <= ratio <= hi, f"Length changed to {ratio:.0%} of the input. Keep it between {lo:.0%} and {hi:.0%}.")
 
-        need = _proper_nouns(original)
         stock = set(self.scanner.stock_names_in(original))
-        need = (need - stock) if opts.rename_stock_names else (need | stock)
-        out_tokens = set(re.findall(r"[A-Za-z][A-Za-z'\u2019-]*", output))
-        missing = sorted(n for n in need if n not in out_tokens)
-        miss_ratio = len(missing) / len(need) if need else 0.0
-        add(
-            "names_kept",
-            miss_ratio <= 0.15,
-            f"These names or capitalised terms from the input are missing: {', '.join(missing[:12])}. Restore them.",
-        )
+        known = set(opts.known_names)
+        if not opts.rename_stock_names:
+            known |= stock
+        lost = check_names(original, output, known, skip=stock if opts.rename_stock_names else ())
+        add("names_kept", not lost, describe_lost(lost) if lost else "Every name was kept.")
+        checks[-1]["lost"] = lost
 
         in_markup = bool(re.search(r"\*\*|^#{1,6}\s|^\s*[-*]\s", original, re.M))
         out_markup = bool(re.search(r"\*\*|^#{1,6}\s|^\s*[-*]\s", output, re.M))
@@ -230,11 +215,13 @@ class Engine:
         before = self.scanner.scan(text)
         hits = self.find_exemplars(text, mode, opts.k)
         comparison = style.compare(fp_before, [fingerprint(h.text) for h in hits], opts.strength)
-        stock = self.scanner.stock_names_in(text)
+        stock = set(self.scanner.stock_names_in(text))
+        known = set(opts.known_names) | (set() if opts.rename_stock_names else stock)
+        keep = names_for_prompt(protected_names(text, known, skip=stock if opts.rename_stock_names else ()))
         system = load_instructions(self.settings, mode, opts.profile)
         user = build_user_message(
             text, mode, opts.profile, opts.strength, before, comparison, hits,
-            rename_stock_names=opts.rename_stock_names, stock_names=stock, context=opts.context,
+            rename_stock_names=opts.rename_stock_names, names=keep, context=opts.context,
         )
 
         result: dict = {

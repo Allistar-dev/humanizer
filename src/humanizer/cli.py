@@ -8,10 +8,19 @@ import sys
 from pathlib import Path
 
 from .bank import Bank, ingest_directory
-from .book import JobDir, estimate_tokens, fingerprint_job, join_chunks, split_book, tail_words
+from .book import (
+    JobDir,
+    detect_line_paragraphs,
+    estimate_tokens,
+    fingerprint_job,
+    join_chunks,
+    split_book,
+    tail_words,
+)
 from .config import load_settings
 from .fetch import clean_text, fetch_gutenberg, fetch_starter
 from .llm import ClaudeClient
+from .names import book_names
 from .pipeline import Engine, Options
 from .prompts import MODES, PROFILES, STRENGTHS, assemble_claude_project, load_instructions
 from .skill import install_skill, render_skill
@@ -209,6 +218,15 @@ def cmd_install_skill(args: argparse.Namespace) -> int:
     return 0
 
 
+MIN_REWRITE_WORDS = 40  # shorter parts (a title page, a dedication) are copied as they are
+
+
+def _line_paragraphs(text: str, choice: str) -> bool:
+    if choice == "auto":
+        return detect_line_paragraphs(text)
+    return choice == "lines"
+
+
 def _book_mode(eng: Engine, chunks: list, requested: str) -> str:
     if requested != "auto":
         return requested
@@ -219,13 +237,16 @@ def _book_mode(eng: Engine, chunks: list, requested: str) -> str:
 def cmd_split(args: argparse.Namespace) -> int:
     """Cut a long text into pieces on disk. Used when Claude Code does the rewriting piece by piece."""
     eng = _engine(with_llm=False)
-    chunks = split_book(_read_text(args.file), target=args.chunk_words, hard_max=int(args.chunk_words * 1.45))
+    raw = _read_text(args.file)
+    lines = _line_paragraphs(raw, args.paragraphs)
+    chunks = split_book(raw, target=args.chunk_words, hard_max=int(args.chunk_words * 1.45), line_paragraphs=lines)
     if not chunks:
         raise ValueError("the file is empty")
     mode = _book_mode(eng, chunks, args.mode)
     job = JobDir(Path(args.dir))
-    job.write_chunks(chunks, {"source": str(args.file), "mode": mode, "chunk_words": args.chunk_words})
-    print(f"{len(chunks)} parts, {sum(c.words for c in chunks):,} words, mode {mode}. Wrote {job.chunks_dir}")
+    job.write_chunks(chunks, {"source": str(args.file), "mode": mode, "chunk_words": args.chunk_words, "compact": lines})
+    style = " Each line of the file is a paragraph." if lines else ""
+    print(f"{len(chunks)} parts, {sum(c.words for c in chunks):,} words, mode {mode}.{style} Wrote {job.chunks_dir}")
     return 0
 
 
@@ -240,12 +261,14 @@ def cmd_join(args: argparse.Namespace) -> int:
         path = job.done_path(c.index)
         if path.is_file():
             texts.append(path.read_text(encoding="utf-8"))
+        elif c.words < MIN_REWRITE_WORDS:
+            texts.append(c.text)
         else:
             texts.append("")
             missing.append(c.index)
     if missing and not args.partial:
         raise ValueError(f"parts not rewritten yet: {', '.join(str(i) for i in missing)}. Use --partial to join what exists.")
-    Path(args.out).write_text(join_chunks(chunks, texts), encoding="utf-8")
+    Path(args.out).write_text(join_chunks(chunks, texts, compact=bool(job.manifest.get("compact"))), encoding="utf-8")
     print(f"Wrote {args.out} from {len(chunks) - len(missing)} of {len(chunks)} parts.")
     return 0
 
@@ -254,14 +277,17 @@ def cmd_book(args: argparse.Namespace) -> int:
     """Humanize a long text: split, rewrite each piece with the previous piece as context, join."""
     eng = _engine(with_llm=not args.dry_run)
     src = Path(args.input)
-    chunks = split_book(_read_text(str(src)), target=args.chunk_words, hard_max=int(args.chunk_words * 1.45))
+    raw = _read_text(str(src))
+    lines = _line_paragraphs(raw, args.paragraphs)
+    chunks = split_book(raw, target=args.chunk_words, hard_max=int(args.chunk_words * 1.45), line_paragraphs=lines)
     if not chunks:
         raise ValueError("the file is empty")
     mode = _book_mode(eng, chunks, args.mode)
     system_chars = len(load_instructions(eng.settings, mode, args.profile))
     est = estimate_tokens(chunks, system_chars)
     print(
-        f"{est['chunks']} parts, {est['words']:,} words, mode {mode}, profile {args.profile}, strength {args.strength}. "
+        f"{est['chunks']} parts, {est['words']:,} words, mode {mode}, profile {args.profile}, strength {args.strength}."
+        f"{' Each line of the file is a paragraph.' if lines else ''} "
         f"Rough size: {est['input_tokens']:,} input tokens and {est['output_tokens']:,} output tokens "
         f"(more if parts are retried)."
     )
@@ -283,12 +309,13 @@ def cmd_book(args: argparse.Namespace) -> int:
             f"{job.root} holds a different job (other text or other options). Use --fresh to start over, "
             "or --work-dir to use another folder."
         )
-    job.write_chunks(chunks, {"fingerprint": fp, "source": str(src), "mode": mode})
+    job.write_chunks(chunks, {"fingerprint": fp, "source": str(src), "mode": mode, "compact": lines})
     if args.fresh:
         for old in job.out_dir.glob("*.txt"):
             old.unlink()
 
     todo = chunks[: args.first] if args.first else chunks
+    names = book_names("\n\n".join(c.text for c in chunks))
     texts: list[str] = []
     flagged: list[dict] = []
     prev = ""
@@ -296,6 +323,9 @@ def cmd_book(args: argparse.Namespace) -> int:
         tag = f"[{c.index}/{len(chunks)}] {c.label()} ({c.words} words)"
         if not c.text.strip():
             texts.append("")
+            continue
+        if c.words < MIN_REWRITE_WORDS:
+            texts.append(c.text)
             continue
         done = job.done_path(c.index)
         if done.is_file():
@@ -306,7 +336,7 @@ def cmd_book(args: argparse.Namespace) -> int:
             continue
         opts = Options(
             mode=mode, profile=args.profile, strength=args.strength, k=args.k, attempts=args.attempts,
-            rename_stock_names=args.rename_stock_names, context=prev,
+            rename_stock_names=args.rename_stock_names, context=prev, known_names=names,
         )
         try:
             res = eng.humanize(c.text, opts)
@@ -318,12 +348,15 @@ def cmd_book(args: argparse.Namespace) -> int:
         texts.append(out)
         prev = tail_words(out)
         fails = [k["name"] for k in res["checks"] if not k["ok"] and k["severity"] == "fail"]
+        lost = [item["name"] for k in res["checks"] if k["name"] == "names_kept" for item in k.get("lost", [])]
         if fails:
-            flagged.append({"index": c.index, "label": c.label(), "failed": fails})
+            flagged.append({"index": c.index, "label": c.label(), "failed": fails, "names_missing": lost})
         note = f", REVIEW: {', '.join(fails)}" if fails else ""
+        if lost:
+            note += f" (missing names: {', '.join(lost[:6])})"
         print(f"{tag} tell {res['before']['score']} -> {res['after']['score']}{note}", flush=True)
 
-    result = join_chunks(todo, texts)
+    result = join_chunks(todo, texts, compact=lines)
     Path(args.out).write_text(result, encoding="utf-8")
     original = "\n\n".join(c.text for c in todo)
     summary = {
@@ -338,7 +371,8 @@ def cmd_book(args: argparse.Namespace) -> int:
     if flagged:
         print("Read these parts yourself, a check still failed after the retries:")
         for f in flagged:
-            print(f"  part {f['index']} ({f['label']}): {', '.join(f['failed'])}")
+            more = f" Missing names: {', '.join(f['names_missing'])}." if f["names_missing"] else ""
+            print(f"  part {f['index']} ({f['label']}): {', '.join(f['failed'])}.{more}")
     return 0
 
 
@@ -447,6 +481,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dir", required=True, help="Folder for the parts and manifest")
     s.add_argument("--mode", default="auto", choices=["auto", *MODES])
     s.add_argument("--chunk-words", type=int, default=2200)
+    s.add_argument(
+        "--paragraphs", default="auto", choices=["auto", "lines", "blank"],
+        help="How paragraphs are marked in the file: one per line, or separated by blank lines",
+    )
     s.set_defaults(fn=cmd_split)
 
     s = sub.add_parser("join", help="Join rewritten parts from a split folder into one file")
@@ -463,12 +501,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--strength", default="medium", choices=STRENGTHS)
     s.add_argument("--chunk-words", type=int, default=2200, help="Target size of each part")
     s.add_argument("-k", type=int, default=4, help="Exemplar passages per part")
-    s.add_argument("--attempts", type=int, default=2)
+    s.add_argument("--attempts", type=int, default=3, help="Tries per part when a check fails")
     s.add_argument("--rename-stock-names", action="store_true")
     s.add_argument("--first", type=int, help="Only rewrite the first N parts, as a cheap trial")
     s.add_argument("--dry-run", action="store_true", help="Only show the parts and a rough size")
     s.add_argument("--fresh", action="store_true", help="Ignore saved parts and start over")
     s.add_argument("--work-dir", help="Where parts are saved (default work/<name>-book)")
+    s.add_argument(
+        "--paragraphs", default="auto", choices=["auto", "lines", "blank"],
+        help="How paragraphs are marked in the file: one per line, or separated by blank lines",
+    )
     s.set_defaults(fn=cmd_book)
 
     s = sub.add_parser("instructions", help="Print the assembled instructions")

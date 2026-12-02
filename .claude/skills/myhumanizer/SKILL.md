@@ -48,7 +48,7 @@ If the file is over about 8,000 words, use "Books" below instead of these steps.
 Use this for any file over about 8,000 words, and whenever the user typed `book`. One rewrite call cannot hold a whole book, so the text is cut into parts of about 2,200 words at chapter headings, scene breaks and paragraph ends. Chapter headings are kept out of the text you rewrite and come back unchanged.
 
 1. Run `humanize split "<file>" --dir ./work/<name>-parts --mode <M>`. Leave out `--mode` when none was given. It prints the number of parts, the word count and the detected mode. Use that mode for every part. Tell the user the part count in one line. If the book has more than 10 parts, add that this uses a lot of their Claude usage and that `book` with `api` is the cheaper route when an API key is set up. Then continue.
-2. Do the parts in order. Skip any part whose file `./work/<name>-parts/out/<NNN>.txt` already exists, so a stopped run resumes where it ended. For each remaining part:
+2. Do the parts in order. A part under 40 words (a title line, say) needs no rewrite: skip it, and `join` keeps it as it is. Also skip any part whose file `./work/<name>-parts/out/<NNN>.txt` already exists, so a stopped run resumes where it ended. For each remaining part:
    - Run `humanize rewrite ./work/<name>-parts/chunks/<NNN>.txt --dry-run --prompt-dir ./work/<name>-parts/prompt --strength <S> --profile <P> --mode <detected>`.
    - Read `system.md` for the first part and again after any context compaction. It is the same for every part. Always read `message.md`, which holds that part's exemplars, tell report and measurements.
    - Write the full rewrite of that part to `./work/<name>-parts/out/<NNN>.txt`. After the first part, keep voice, tense, point of view and every name consistent with the part you just wrote.
@@ -62,6 +62,7 @@ With `api` and an `ANTHROPIC_API_KEY` in `.env`, run `humanize book "<file>" "<o
 ## Rules
 
 - Keep the plot, the order of events, every name and every fact. Change how it is written, not what happens.
+- Names stay exactly as written, in every place the input uses them. That includes places, schools, orders, groups, ranks and titles. Never cut a name to tighten a sentence and never replace one with a description ("the academy" for "the Luminary Order's academy"). `check` lists any name that went missing, with the input sentence it came from. Put each one back.
 - Take habits from the exemplars (rhythm, concrete detail, plain verbs), never their words. Do not copy seven or more words in a row from an exemplar.
 - Do not edit `instructions/`, `lexicon/` or `corpus/` unless the user asks.
 - Do not print or open `.env`. It holds the API key.

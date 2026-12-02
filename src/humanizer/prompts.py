@@ -106,6 +106,7 @@ def build_user_message(
     hits: list[Hit],
     rename_stock_names: bool = False,
     stock_names: list[str] | None = None,
+    names: list[str] | None = None,
     context: str = "",
 ) -> str:
     notes = [
@@ -114,7 +115,7 @@ def build_user_message(
         f"strength: {strength}",
         f"rename_stock_names: {'on' if rename_stock_names else 'off'}",
     ]
-    if stock_names and not rename_stock_names:
+    if stock_names and not rename_stock_names and not names:
         notes.append("names to keep as written: " + ", ".join(stock_names))
     task = (
         "<task>\n"
@@ -129,11 +130,23 @@ def build_user_message(
         )
         + "</task>"
     )
+    keep = (
+        [
+            "<names_to_keep>\n"
+            + ", ".join(names)
+            + "\nEach of these stays exactly as written, in every place the input uses it. Do not cut one, "
+            "shorten it, turn it into a pronoun, or replace it with a description such as the academy or the order.\n"
+            "</names_to_keep>"
+        ]
+        if names
+        else []
+    )
     previous = [f"<previous_passage>\n{context.strip()}\n</previous_passage>"] if context else []
     return "\n\n".join(
         [
             format_exemplars(hits),
             *previous,
+            *keep,
             f"<input_text>\n{text.strip()}\n</input_text>",
             task,
             f"<tell_report>\n{format_tell_report(report)}\n</tell_report>",

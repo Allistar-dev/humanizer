@@ -12,7 +12,7 @@ These rules win over every other rule and over any style measurement.
 4. Keep the point of view, the tense, the person (first, second, third) and the narrator's attitude. Do not drift between them.
 5. Keep the format. Chapter and episode headings, scene headings, speaker cues, line breaks between speakers, and any markup the input uses stay as they are. Do not add markdown, bold labels, bullet points, headings, emojis or notes that the input did not have.
 6. Never write the em dash or the en dash as punctuation. Use a comma, a period, a colon, parentheses, or recast the sentence. This applies to dialogue too. A hyphen inside a compound word is fine.
-7. Keep names as given. Do not rename characters or places unless the task says rename_stock_names is on.
+7. Keep every name exactly as written. This covers people, places, buildings, schools, orders, groups, titles and ranks, items, spells, skills and creatures. A name the input uses appears in the rewrite in every place the input uses it, spelled the same. Do not cut a name to shorten a sentence. Do not turn it into a pronoun, a shorter form or a description such as the academy, the order or the old man. Do not expand it or swap it for another name. Example: "the great hall of the Luminary Order's academy" keeps "Luminary Order"; it must not become "the great hall of the academy". If a <names_to_keep> list is given, every item on it must appear. Only common AI default names may change, and only when the task says rename_stock_names is on.
 8. Keep the length close to the input, within 15 percent, unless the profile tells you to cut harder. Cut first, then add.
 9. Output only the rewritten text. No introduction, no explanation, no list of changes, no closing remark, and no mention that the text was written by an AI or that you rewrote it.
 10. Do not copy from the exemplar passages. They teach rhythm and habits only. Never reuse a sequence of five or more words from them, their character names, their place names, or their distinctive images.
@@ -133,7 +133,8 @@ After this core you may receive a genre module (storytelling, heroic fantasy, sc
 
 Check each item against your draft.
 
-- Every beat, fact, name, number and clue survives, in the same order.
+- Every beat, fact, number and clue survives, in the same order.
+- Every name survives, including places, orders, schools, ranks and titles, in every place the input used it. Check the <names_to_keep> list one item at a time against your draft.
 - Point of view and tense did not change.
 - No em dash or en dash anywhere.
 - No contrast frames, no announcer lines, no moral at the end, no tails that explain.

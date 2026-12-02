@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,8 +37,30 @@ class Chunk:
         return first[:40] or f"part {self.index}"
 
 
-def _paragraphs(text: str) -> list[str]:
-    text = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+def _newlines(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def detect_line_paragraphs(text: str) -> bool:
+    """True when a file puts one paragraph on each line, with no blank lines between them.
+
+    That is what Word's "Save as plain text" produces. It is told apart from text that is wrapped at about 70
+    characters (Project Gutenberg style), where a paragraph spans many short lines and blank lines separate them.
+    """
+    text = _newlines(text)
+    lines = [ln for ln in text.split("\n") if ln.strip()]
+    if len(lines) < 20:
+        return False
+    blocks = [b for b in re.split(r"\n\s*\n", text) if b.strip()]
+    lengths = sorted(len(ln) for ln in lines)
+    p90 = lengths[int(len(lengths) * 0.9)]
+    return len(blocks) <= 0.25 * len(lines) and p90 >= 110
+
+
+def _paragraphs(text: str, line_paragraphs: bool = False) -> list[str]:
+    text = _newlines(text)
+    if line_paragraphs:
+        text = re.sub(r"\n+", "\n\n", text)
     return [p.strip("\n") for p in re.split(r"\n\s*\n", text) if p.strip()]
 
 
@@ -58,55 +81,95 @@ def _split_long(paragraph: str, limit: int) -> list[str]:
     return pieces or [paragraph]
 
 
-def split_book(text: str, target: int = 2200, hard_max: int = 3200) -> list[Chunk]:
-    """Cut a long text into chunks of about `target` words.
+def _pack(paras: list[str], target: int, hard_max: int) -> list[tuple[str, list[str]]]:
+    """Cut the paragraphs of one chapter into parts. Returns (opening line, paragraphs) for each part.
 
-    Chapter headings always start a new chunk and are kept out of the text sent to the model, so they come back
-    untouched. Scene break lines (* * *, ---) start a new chunk when the current one is at least 60% full.
-    Paragraphs are never cut, except one that alone is longer than `hard_max`.
+    A chapter of up to `hard_max` words stays in one part. A longer one is cut into evenly sized parts, at scene
+    breaks when the current part is at least 60% full, otherwise at paragraph ends.
     """
-    chunks: list[Chunk] = []
-    cur: list[str] = []
-    count = 0
-    heading = ""
+    items: list[tuple[str, int, str]] = []
+    for para in paras:
+        one_line = "\n" not in para and len(para) <= 90
+        if one_line and _BREAK.match(para.strip()):
+            items.append((para, 0, "break"))
+            continue
+        n = len(words(para))
+        pieces = _split_long(para, target) if n > hard_max else [para]
+        for piece in pieces:
+            kind = "slug" if _SLUG.match(piece.strip()) else "text"
+            items.append((piece, len(words(piece)), kind))
+    total = sum(w for _, w, _ in items)
+    if total <= hard_max:
+        return [("", [text for text, _, _ in items])] if items else []
 
-    def flush() -> None:
-        nonlocal cur, count, heading
-        if cur or heading:
-            chunks.append(Chunk(len(chunks) + 1, heading, "\n\n".join(cur), count))
-        cur, count, heading = [], 0, ""
+    size = total / math.ceil(total / target)
+    groups: list[tuple[str, list[str]]] = []
+    lead, cur, count = "", [], 0
 
-    for para in _paragraphs(text):
+    def flush(next_lead: str = "") -> None:
+        nonlocal lead, cur, count
+        if cur:
+            groups.append((lead, cur))
+        lead, cur, count = next_lead, [], 0
+
+    for text, w, kind in items:
+        if kind == "break":
+            if count >= size * 0.6:
+                flush(text)
+            else:
+                cur.append(text)
+            continue
+        if cur and kind == "slug" and count >= size * 0.6:
+            flush()
+        if cur and (count + w > hard_max or count >= size):
+            flush()
+        cur.append(text)
+        count += w
+    flush()
+    return groups
+
+
+def split_book(text: str, target: int = 2200, hard_max: int = 3200, line_paragraphs: bool = False) -> list[Chunk]:
+    """Cut a long text into parts of about `target` words.
+
+    Chapter headings always start a new part and are kept out of the text sent to the model, so they come back
+    untouched. A chapter that fits in `hard_max` words is one part. A longer chapter is cut into even parts, at a
+    scene break line (* * *, ---) when the part is at least 60% full, otherwise between paragraphs. A paragraph is
+    never cut unless it alone is longer than `hard_max`. With `line_paragraphs`, every line of the text is a paragraph.
+    """
+    sections: list[tuple[str, list[str]]] = []
+    heading, cur = "", []
+    for para in _paragraphs(text, line_paragraphs):
         one_line = "\n" not in para and len(para) <= 90
         if one_line and _HEADING.match(para.strip()):
             if cur or not heading:
-                flush()
-                heading = para.strip()
+                if cur or heading:
+                    sections.append((heading, cur))
+                heading, cur = para.strip(), []
             else:
                 heading += "\n\n" + para.strip()
             continue
-        if one_line and _BREAK.match(para.strip()):
-            if count >= target * 0.6:
-                flush()
-                heading = para.strip()
-            else:
-                cur.append(para)
+        cur.append(para)
+    if cur or heading:
+        sections.append((heading, cur))
+
+    chunks: list[Chunk] = []
+    for heading, paras in sections:
+        groups = _pack(paras, target, hard_max)
+        if not groups:
+            chunks.append(Chunk(len(chunks) + 1, heading, "", 0))
             continue
-        if cur and _SLUG.match(para.strip()) and count >= target * 0.6:
-            flush()
-        pieces = _split_long(para, hard_max) if len(words(para)) > hard_max else [para]
-        for piece in pieces:
-            w = len(words(piece))
-            if cur and (count + w > hard_max or count >= target):
-                flush()
-            cur.append(piece)
-            count += w
-    flush()
+        for i, (lead, texts) in enumerate(groups):
+            body = "\n\n".join(texts)
+            chunks.append(Chunk(len(chunks) + 1, heading if i == 0 else lead, body, len(words(body))))
     return chunks
 
 
-def join_chunks(chunks: list[Chunk], texts: list[str]) -> str:
-    """Put headings and rewritten pieces back together, one blank line between them."""
+def join_chunks(chunks: list[Chunk], texts: list[str], compact: bool = False) -> str:
+    """Put headings and rewritten pieces back together, one blank line between them.
+
+    With `compact` there are no blank lines: each paragraph sits on its own line, as in the original file.
+    """
     if len(chunks) != len(texts):
         raise ValueError("chunks and texts differ in length")
     parts: list[str] = []
@@ -115,6 +178,8 @@ def join_chunks(chunks: list[Chunk], texts: list[str]) -> str:
             parts.append(chunk.heading)
         if text.strip():
             parts.append(text.strip())
+    if compact:
+        return "\n".join(re.sub(r"\n\s*\n+", "\n", p) for p in parts) + "\n"
     return "\n\n".join(parts) + "\n"
 
 

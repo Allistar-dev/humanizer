@@ -25,7 +25,8 @@ def test_dry_run_builds_prompt_without_calling_a_model(engine):
     user = res["prompt"]["user"]
     for tag in ("<exemplars>", "<input_text>", "<task>", "<tell_report>", "<style_measurements>"):
         assert tag in user
-    assert "names to keep as written: Elara, Kael" in user
+    keep = user.split("<names_to_keep>")[1].split("</names_to_keep>")[0]
+    assert "Elara" in keep and "Kael" in keep
     assert res["exemplars"]
 
 
