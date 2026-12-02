@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(humanize *)",
+      "Bash(.venv/bin/humanize *)",
+      "Bash(.venv/Scripts/humanize.exe *)",
+      "Bash(python -m humanizer.cli *)",
+      "Bash(python -m pytest *)",
+      "Bash(pytest *)",
+      "Bash(git status)",
+      "Bash(git status *)",
+      "Bash(git diff)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ],
+    "ask": [
+      "Bash(git push *)"
+    ],
+    "deny": [
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Read(./.env)"
+    ]
+  }
+}

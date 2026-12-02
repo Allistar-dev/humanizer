@@ -1,0 +1,65 @@
+{
+  "_comment": "Manifest of free, public domain texts for the lexical bank. 'starter' is a ready-made zip of eighteen Project Gutenberg texts hosted on GitHub by the NLTK project. 'gutenberg' lists books to fetch politely from Project Gutenberg or a mirror. Entries with verified=true were checked against the Gutenberg catalogue. For every other entry the downloader reads the Title line in the file header and skips the book if it does not contain 'expect'.",
+  "starter": {
+    "url": "https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/gutenberg.zip",
+    "license": "Public domain in the USA (Project Gutenberg texts, redistributed by the NLTK project)",
+    "files": {
+      "gutenberg/carroll-alice.txt": {"title": "Alice's Adventures in Wonderland", "author": "Lewis Carroll", "genre": "fairy_tale", "kind": "prose"},
+      "gutenberg/bryant-stories.txt": {"title": "Stories to Tell to Children", "author": "Sara Cone Bryant", "genre": "fairy_tale", "kind": "prose"},
+      "gutenberg/burgess-busterbrown.txt": {"title": "The Adventures of Buster Bear", "author": "Thornton W. Burgess", "genre": "fairy_tale", "kind": "prose"},
+      "gutenberg/melville-moby_dick.txt": {"title": "Moby Dick", "author": "Herman Melville", "genre": "adventure", "kind": "prose"},
+      "gutenberg/chesterton-thursday.txt": {"title": "The Man Who Was Thursday", "author": "G. K. Chesterton", "genre": "adventure", "kind": "prose"},
+      "gutenberg/chesterton-ball.txt": {"title": "The Ball and the Cross", "author": "G. K. Chesterton", "genre": "adventure", "kind": "prose"},
+      "gutenberg/chesterton-brown.txt": {"title": "The Wisdom of Father Brown", "author": "G. K. Chesterton", "genre": "adventure", "kind": "prose"},
+      "gutenberg/austen-emma.txt": {"title": "Emma", "author": "Jane Austen", "genre": "literary", "kind": "prose"},
+      "gutenberg/austen-persuasion.txt": {"title": "Persuasion", "author": "Jane Austen", "genre": "literary", "kind": "prose"},
+      "gutenberg/austen-sense.txt": {"title": "Sense and Sensibility", "author": "Jane Austen", "genre": "literary", "kind": "prose"},
+      "gutenberg/shakespeare-macbeth.txt": {"title": "The Tragedie of Macbeth", "author": "William Shakespeare", "genre": "dialogue_drama", "kind": "play"},
+      "gutenberg/shakespeare-hamlet.txt": {"title": "The Tragedie of Hamlet", "author": "William Shakespeare", "genre": "dialogue_drama", "kind": "play"},
+      "gutenberg/shakespeare-caesar.txt": {"title": "The Tragedie of Julius Caesar", "author": "William Shakespeare", "genre": "dialogue_drama", "kind": "play"}
+    }
+  },
+  "gutenberg": {
+    "license": "Public domain in the USA (Project Gutenberg)",
+    "books": [
+      {"id": 67090, "title": "The Worm Ouroboros", "author": "E. R. Eddison", "genre": "heroic_fantasy", "kind": "prose", "expect": "Worm Ouroboros", "verified": true},
+      {"id": 61077, "title": "The King of Elfland's Daughter", "author": "Lord Dunsany", "genre": "heroic_fantasy", "kind": "prose", "expect": "Elfland", "verified": true},
+      {"id": 7477, "title": "The Book of Wonder", "author": "Lord Dunsany", "genre": "heroic_fantasy", "kind": "prose", "expect": "Book of Wonder", "verified": true},
+      {"id": 8129, "title": "A Dreamer's Tales", "author": "Lord Dunsany", "genre": "heroic_fantasy", "kind": "prose", "expect": "Dreamer", "verified": true},
+      {"id": 10806, "title": "The Sword of Welleran and Other Stories", "author": "Lord Dunsany", "genre": "heroic_fantasy", "kind": "prose", "expect": "Welleran", "verified": true},
+      {"id": 325, "title": "Phantastes", "author": "George MacDonald", "genre": "heroic_fantasy", "kind": "prose", "expect": "Phantastes"},
+      {"id": 708, "title": "The Princess and the Goblin", "author": "George MacDonald", "genre": "heroic_fantasy", "kind": "prose", "expect": "Princess and the Goblin"},
+      {"id": 169, "title": "The Wood Beyond the World", "author": "William Morris", "genre": "heroic_fantasy", "kind": "prose", "expect": "Wood Beyond the World"},
+      {"id": 964, "title": "The Merry Adventures of Robin Hood", "author": "Howard Pyle", "genre": "heroic_fantasy", "kind": "prose", "expect": "Robin Hood"},
+      {"id": 55, "title": "The Wonderful Wizard of Oz", "author": "L. Frank Baum", "genre": "fairy_tale", "kind": "prose", "expect": "Wizard of Oz"},
+      {"id": 2166, "title": "King Solomon's Mines", "author": "H. Rider Haggard", "genre": "adventure", "kind": "prose", "expect": "Solomon"},
+      {"id": 3155, "title": "She", "author": "H. Rider Haggard", "genre": "adventure", "kind": "prose", "expect": "She"},
+      {"id": 711, "title": "Allan Quatermain", "author": "H. Rider Haggard", "genre": "adventure", "kind": "prose", "expect": "Quatermain"},
+      {"id": 62, "title": "A Princess of Mars", "author": "Edgar Rice Burroughs", "genre": "adventure", "kind": "prose", "expect": "Princess of Mars"},
+      {"id": 1965, "title": "Captain Blood", "author": "Rafael Sabatini", "genre": "adventure", "kind": "prose", "expect": "Captain Blood"},
+      {"id": 82, "title": "Ivanhoe", "author": "Sir Walter Scott", "genre": "adventure", "kind": "prose", "expect": "Ivanhoe"},
+      {"id": 1257, "title": "The Three Musketeers", "author": "Alexandre Dumas", "genre": "adventure", "kind": "prose", "expect": "Three Musketeers"},
+      {"id": 120, "title": "Treasure Island", "author": "Robert Louis Stevenson", "genre": "adventure", "kind": "prose", "expect": "Treasure Island"},
+      {"id": 139, "title": "The Lost World", "author": "Arthur Conan Doyle", "genre": "adventure", "kind": "prose", "expect": "Lost World"},
+      {"id": 86, "title": "A Connecticut Yankee in King Arthur's Court", "author": "Mark Twain", "genre": "adventure", "kind": "prose", "expect": "Connecticut Yankee"},
+      {"id": 16328, "title": "Beowulf", "author": "Anonymous (Gummere translation)", "genre": "epic_myth", "kind": "prose", "expect": "Beowulf"},
+      {"id": 1251, "title": "Le Morte d'Arthur", "author": "Sir Thomas Malory", "genre": "epic_myth", "kind": "prose", "expect": "Morte"},
+      {"id": 1727, "title": "The Odyssey", "author": "Homer (Butler translation)", "genre": "epic_myth", "kind": "prose", "expect": "Odyssey"},
+      {"id": 2199, "title": "The Iliad", "author": "Homer (Butler translation)", "genre": "epic_myth", "kind": "prose", "expect": "Iliad"},
+      {"id": 1152, "title": "The Volsunga Saga", "author": "Anonymous (Morris and Magnusson translation)", "genre": "epic_myth", "kind": "prose", "expect": "Volsunga"},
+      {"id": 5186, "title": "The Kalevala", "author": "Elias Lonnrot (Crawford translation)", "genre": "epic_myth", "kind": "prose", "expect": "Kalevala"},
+      {"id": 5160, "title": "The Mabinogion", "author": "Lady Charlotte Guest (translator)", "genre": "epic_myth", "kind": "prose", "expect": "Mabinogion"},
+      {"id": 2591, "title": "Grimms' Fairy Tales", "author": "Jacob and Wilhelm Grimm", "genre": "fairy_tale", "kind": "prose", "expect": "Grimm"},
+      {"id": 1597, "title": "Andersen's Fairy Tales", "author": "Hans Christian Andersen", "genre": "fairy_tale", "kind": "prose", "expect": "Andersen"},
+      {"id": 503, "title": "The Blue Fairy Book", "author": "Andrew Lang", "genre": "fairy_tale", "kind": "prose", "expect": "Blue Fairy Book"},
+      {"id": 236, "title": "The Jungle Book", "author": "Rudyard Kipling", "genre": "fairy_tale", "kind": "prose", "expect": "Jungle Book"},
+      {"id": 1533, "title": "Macbeth", "author": "William Shakespeare", "genre": "dialogue_drama", "kind": "play", "expect": "Macbeth"},
+      {"id": 1524, "title": "Hamlet", "author": "William Shakespeare", "genre": "dialogue_drama", "kind": "play", "expect": "Hamlet"},
+      {"id": 2253, "title": "Henry V", "author": "William Shakespeare", "genre": "dialogue_drama", "kind": "play", "expect": "Henry V"},
+      {"id": 1513, "title": "Romeo and Juliet", "author": "William Shakespeare", "genre": "dialogue_drama", "kind": "play", "expect": "Romeo"}
+    ]
+  },
+  "script": {
+    "_comment": "No public domain screenplay collection is bundled. Put screenplays you are allowed to use in data/raw/script/ as .txt or .fountain files and run 'humanize ingest'. Plays in the dialogue_drama genre stand in for dialogue exemplars."
+  }
+}

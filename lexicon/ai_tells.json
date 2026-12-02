@@ -1,0 +1,109 @@
+{
+  "_comment": "Editable lexicon of machine-writing tells. Words and phrases are matched case-insensitively. Regexes are Python syntax. Add or remove entries and re-run; no code change is needed.",
+  "version": 1,
+  "strong_words": [
+    "delve", "delves", "delving", "tapestry", "tapestries", "testament", "symphony", "kaleidoscope",
+    "resplendent", "palpable", "myriad", "plethora", "pivotal", "intricate", "intricately", "meticulous",
+    "meticulously", "unbeknownst", "labyrinthine", "ethereal", "underscore", "underscores", "underscoring",
+    "unwavering", "indomitable", "beacon", "harbinger", "inexplicable", "unfathomable", "tantalizing",
+    "foster", "fostering", "bustling", "vibrant", "showcase", "showcasing", "seamless", "seamlessly",
+    "ever-evolving", "ever-changing", "interplay", "multifaceted"
+  ],
+  "mild_words": [
+    "ancient", "mysterious", "eerie", "otherworldly", "realm", "shimmer", "shimmering", "glimmer",
+    "glimmering", "flicker", "flickering", "echoes", "echoed", "whispers", "whispering", "relentless",
+    "tangible", "steadfast", "resolute", "labyrinth", "embark", "embarked", "navigate", "navigating",
+    "journey", "profound", "profoundly", "crucial", "landscape", "dance", "danced", "dancing", "cascade",
+    "cascading", "tendrils", "gossamer", "ominous", "foreboding", "luminous", "radiant", "enigmatic",
+    "uncharted", "unspoken", "intertwined", "weight", "tapestry-like"
+  ],
+  "phrases": [
+    "a testament to", "rich tapestry", "tapestry of", "symphony of", "dance of", "a sea of", "a mix of",
+    "a mixture of", "shivers down", "shiver ran down", "shiver down", "sent a shiver", "sent shivers",
+    "breath he didn't know he was holding", "breath she didn't know she was holding",
+    "breath he hadn't known he was holding", "breath she hadn't known she was holding",
+    "voice barely above a whisper", "barely above a whisper", "barely a whisper", "in that moment",
+    "in that instant", "little did", "couldn't help but", "could not help but", "couldn't shake the feeling",
+    "the weight of the world", "the air was thick", "thick with tension", "thick with magic", "tension hung",
+    "silence stretched", "time seemed to slow", "time stood still", "the world fell away",
+    "the world seemed to hold its breath", "hung in the air", "hung heavy", "a force to be reckoned with",
+    "at its core", "in the heart of", "nestled", "etched in", "etched into", "shrouded in mystery",
+    "shrouded in", "veiled in", "bathed in", "cloaked in", "a beacon of hope", "against all odds",
+    "journey was only beginning", "adventure was only beginning", "only the beginning",
+    "nothing would ever be the same", "everything was about to change", "ready to face whatever",
+    "whatever awaited", "determination in his eyes", "determination in her eyes", "fire in her eyes",
+    "fire in his eyes", "mingled with", "it's important to note", "it is important to note",
+    "it is worth noting", "it's worth noting", "in conclusion", "in summary", "navigate the complexities",
+    "game-changer", "rich history", "cultural heritage", "stands as a", "serves as a", "plays a crucial role",
+    "plays a pivotal role", "ancient magic", "ancient evil", "ancient power", "ancient forest",
+    "shadows danced", "danced across", "danced in the", "whispered secrets", "whispers of", "echoes of",
+    "a glimmer of hope", "a flicker of hope", "weight of destiny", "the fate of the realm",
+    "something shifted", "something stirred", "something deep within", "deep within"
+  ],
+  "body_cliches": [
+    "\\bheart(?:s)? (?:pounded|hammered|raced|thudded|skipped|clenched|sank|leapt|leaped)\\b",
+    "\\bpulse (?:quickened|raced|pounded)\\b",
+    "\\bbreath (?:caught|hitched)\\b",
+    "\\b(?:let|lets) out a (?:slow |shaky |long |deep )?breath\\b",
+    "\\b(?:took|takes|drew|draws) a (?:slow |deep |steadying |shaky |long )+breath\\b",
+    "\\bknuckles (?:whitened|turned white|went white)\\b",
+    "\\bjaw (?:clenched|tightened|set)\\b",
+    "\\beyes (?:sparkled|gleamed|glinted|twinkled|glittered|narrowed|widened)\\b",
+    "\\b(?:squared|squares) (?:his|her|their) shoulders\\b",
+    "\\bsteeled (?:himself|herself|themselves)\\b",
+    "\\bgathered (?:his|her|their) courage\\b",
+    "\\bchill (?:ran|crept|went) (?:down|up)\\b",
+    "\\bstomach (?:dropped|churned|twisted|knotted|lurched)\\b",
+    "\\bthroat (?:tightened|went dry|constricted)\\b",
+    "\\bhands? (?:trembled|shook) (?:slightly|faintly)\\b"
+  ],
+  "emotion_frames": [
+    "\\ba (?:wave|surge|rush|pang|flicker|spark|stab|twinge|flash|mix|blend) of (?:\\w+)",
+    "\\ba (?:sense|feeling|hint|touch|ripple) of (?:\\w+)",
+    "\\b(?:felt|feeling) a (?:\\w+ )?(?:wave|surge|rush|pang|flicker|spark|sense) of\\b"
+  ],
+  "announcers": [
+    "\\blittle did (?:he|she|they|we|i) (?:know|realize|realise|suspect)\\b",
+    "\\bunbeknownst to\\b",
+    "\\bwhat (?:he|she|they) (?:didn't|did not|couldn't|could not) (?:know|realize|realise|see)\\b",
+    "\\b(?:was|were) (?:about|soon) to (?:change|begin|unfold|learn)\\b",
+    "\\bwould (?:soon|later) (?:learn|discover|realize|realise|find out)\\b",
+    "\\b(?:her|his|their) (?:journey|adventure|story|quest) (?:was|had) (?:only|just) (?:beginning|begun|started)\\b",
+    "\\beverything (?:would|was about to) change\\b"
+  ],
+  "negation_contrast": [
+    "\\b(?:it|this|that|he|she|they|there)\\s+(?:was|is|were|are)n['\u2019]t\\s+(?:just\\s+|only\\s+|merely\\s+|simply\\s+)?[^.;!?\\n]{1,80}[.;,]\\s*(?:it|this|that|he|she|they)\\s+(?:was|is|were|are)\\b",
+    "\\bnot\\s+(?:just|only|merely|simply)\\s+[^.;!?\\n]{1,60}\\s*,?\\s*but\\b",
+    "\\bnot\\s+(?:the|a|an)\\s+[a-z]+(?:\\s+[a-z]+){0,5},?\\s+but\\s+(?:the|a|an)\\b",
+    "\\bmore than (?:just|merely|simply) (?:a|an|the)\\b"
+  ],
+  "participial_tails": [
+    ",\\s+(?:creating|casting|sending|filling|leaving|making|giving|painting|lending|adding|forming|weaving|bringing|offering|infusing|echoing|reminding)\\s+(?:a|an|the|it|them|him|her|their|his|its)\\b"
+  ],
+  "hedges": [
+    "\\b(?:moreover|furthermore|additionally|ultimately|consequently),",
+    "\\bin conclusion\\b",
+    "\\bit(?:'s| is) (?:important|worth|crucial) (?:to note|noting|to remember|remembering)\\b",
+    "\\bwhen it comes to\\b",
+    "\\bin today's (?:fast-paced |modern |digital )?world\\b"
+  ],
+  "stock_names": [
+    "Elara", "Kael", "Kaelen", "Lyra", "Lyria", "Thorne", "Seraphina", "Zephyr", "Nyx", "Eldoria",
+    "Eldrin", "Aethel", "Aeliana", "Lumina", "Luminara", "Whisperwood", "Silverbrook", "Evergreen",
+    "Thalor", "Veyra", "Draven", "Elowen", "Rowan", "Aria", "Lila", "Elias"
+  ],
+  "tag_verbs": [
+    "said", "asked", "replied", "whispered", "murmured", "muttered", "exclaimed", "declared", "cried",
+    "shouted", "snapped", "growled", "sighed", "breathed", "hissed", "called", "answered", "added",
+    "continued", "remarked", "retorted", "stated", "announced", "mumbled", "yelled", "quipped",
+    "uttered", "proclaimed", "intoned", "demanded", "inquired", "responded", "stammered", "gasped"
+  ],
+  "fantasy_words": [
+    "sword", "swords", "blade", "king", "queen", "prince", "princess", "kingdom", "throne", "dragon",
+    "magic", "wizard", "sorcerer", "sorceress", "witch", "spell", "spells", "realm", "elf", "elves",
+    "dwarf", "dwarves", "orc", "orcs", "goblin", "goblins", "knight", "knights", "lord", "prophecy",
+    "curse", "cursed", "temple", "warrior", "warriors", "battle", "quest", "hero", "kingdoms", "castle",
+    "armor", "shield", "dagger", "saga", "enchanted", "demon", "demons", "gods", "goddess", "rune", "runes",
+    "mage", "mages", "bard", "squire", "tavern", "siege", "banner", "legion", "oath", "relic"
+  ]
+}

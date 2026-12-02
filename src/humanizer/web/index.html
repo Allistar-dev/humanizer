@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Humanizer</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Humanizer</h1>
+  <p class="sub">Rewrite AI-written stories, fantasy and scripts so they read as human written.</p>
+  <div id="status" class="pills" aria-live="polite"></div>
+</header>
+
+<main>
+  <section class="panel" aria-labelledby="in-h">
+    <h2 id="in-h">Your text</h2>
+    <textarea id="text" rows="18" spellcheck="false" placeholder="Paste the AI-written text here."></textarea>
+    <div class="count"><span id="count">0 words</span></div>
+
+    <div class="grid">
+      <label>Kind of text
+        <select id="mode"></select>
+      </label>
+      <label>Profile
+        <select id="profile"></select>
+      </label>
+      <label>Strength
+        <select id="strength"></select>
+      </label>
+      <label>Exemplar passages
+        <input id="k" type="number" min="0" max="10" value="5">
+      </label>
+    </div>
+    <div class="checks">
+      <label class="inline"><input id="rename" type="checkbox"> Allow renaming stock AI names</label>
+      <label class="inline"><input id="dry" type="checkbox"> Build the prompt only (no API call)</label>
+    </div>
+    <div id="tokenRow" class="hidden">
+      <label>API token <input id="token" type="password" autocomplete="off"></label>
+    </div>
+
+    <div class="buttons">
+      <button id="btnScan" type="button" class="ghost">Scan for tells</button>
+      <button id="btnFind" type="button" class="ghost">Find exemplars</button>
+      <button id="btnRun" type="button" class="primary">Humanize</button>
+    </div>
+    <p id="msg" class="msg" role="status"></p>
+  </section>
+
+  <section class="panel" aria-labelledby="out-h">
+    <h2 id="out-h">Result</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="result" class="on">Rewrite</button>
+      <button role="tab" data-tab="tells">Tells</button>
+      <button role="tab" data-tab="measure">Measurements</button>
+      <button role="tab" data-tab="exemplars">Exemplars</button>
+      <button role="tab" data-tab="prompt">Prompt</button>
+    </div>
+
+    <div id="tab-result" class="tab">
+      <div id="scoreRow" class="scores hidden"></div>
+      <textarea id="output" rows="16" readonly></textarea>
+      <div class="buttons"><button id="copyOut" type="button" class="ghost">Copy rewrite</button></div>
+      <ul id="checkList" class="checklist"></ul>
+    </div>
+    <div id="tab-tells" class="tab hidden">
+      <p id="tellSummary" class="hint">Scan a text to see what the scanner flags. It is a style aid, not an AI detector.</p>
+      <div id="marked" class="marked"></div>
+      <ul id="tellList" class="checklist"></ul>
+    </div>
+    <div id="tab-measure" class="tab hidden">
+      <p class="hint">Your text next to the exemplars. The aim sits between them on purpose.</p>
+      <div id="measureBox"></div>
+    </div>
+    <div id="tab-exemplars" class="tab hidden">
+      <p class="hint">Public domain passages that share vocabulary with your text.</p>
+      <div id="exBox"></div>
+    </div>
+    <div id="tab-prompt" class="tab hidden">
+      <p class="hint">System prompt and message. Paste both into Claude if you are not using the API.</p>
+      <h3>System</h3><pre id="pSystem"></pre>
+      <div class="buttons"><button id="copySys" type="button" class="ghost">Copy system</button></div>
+      <h3>Message</h3><pre id="pUser"></pre>
+      <div class="buttons"><button id="copyUser" type="button" class="ghost">Copy message</button></div>
+    </div>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
