@@ -91,6 +91,21 @@ def test_fetch_gutenberg_skips_wrong_title_and_stops_when_blocked(settings, tmp_
     assert any("blocked" in line for line in logs)
 
 
+def test_fetch_gutenberg_stops_on_server_error(settings, tmp_path):
+    manifest = {"gutenberg": {"license": "PD", "books": [
+        {"id": 1, "title": "First Book", "author": "A", "genre": "adventure", "kind": "prose"},
+        {"id": 2, "title": "Second Book", "author": "B", "genre": "adventure", "kind": "prose"},
+    ]}}
+    s = with_manifest(settings, tmp_path, manifest)
+    logs = []
+    sess = FakeSession({"/1/": FakeResponse(503), "/2/": FakeResponse(200, b"x" * 5000)})
+    written = fetch_gutenberg(s, delay=0, log=logs.append, session=sess)
+    assert written == []
+    assert len(sess.requests) == 1
+    assert not any("/2/" in url for url in sess.requests)
+    assert logs == ["Project Gutenberg returned 503 (server unavailable). Nothing was changed. Try again later."]
+
+
 def test_fetch_gutenberg_saves_good_book_with_sidecar(settings, tmp_path):
     body = ("Title: Right Book\n\n*** START OF THE PROJECT GUTENBERG EBOOK X ***\n" + FANTASY_TEXT).encode()
     manifest = {"gutenberg": {"license": "PD", "books": [

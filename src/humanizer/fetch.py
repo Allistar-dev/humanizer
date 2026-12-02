@@ -145,8 +145,16 @@ def fetch_gutenberg(
             if resp.status_code in (403, 429):
                 log(f"blocked ({resp.status_code}) at {url}. Stop here and use a mirror or manual download.")
                 return written
+            if 500 <= resp.status_code < 600:
+                log(
+                    f"Project Gutenberg returned {resp.status_code} (server unavailable). "
+                    "Nothing was changed. Try again later."
+                )
+                return written
         if raw is None:
             log(f"miss   {book['title']} (id {book['id']})")
+            if i < len(books) - 1:
+                time.sleep(delay)
             continue
         header = _header_title(raw)
         if book.get("expect") and book["expect"].lower() not in header.lower():
